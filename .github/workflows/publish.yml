@@ -1,0 +1,35 @@
+# Publishes a Darbook APK built on EAS: Actions → "Publish APK" → Run, with the build's .apk link
+# and the version. The file is fetched here, on GitHub's servers, and attached as Darbook.apk.
+name: Publish APK
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: "EAS artifact link (https://expo.dev/artifacts/eas/....apk)"
+        required: true
+      version:
+        description: "Version, e.g. 1.1.0"
+        required: true
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the APK
+        env:
+          APK_URL: ${{ inputs.apk_url }}
+        run: |
+          case "$APK_URL" in https://expo.dev/artifacts/eas/*.apk) ;; *) echo "Not an EAS .apk link"; exit 1;; esac
+          curl -fsSL -o Darbook.apk "$APK_URL"
+          ls -l Darbook.apk
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          TAG="v$VERSION"
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "Darbook $VERSION" \
+              --notes "Darbook for Android. Install over the old version: your data stays."
+          gh release upload "$TAG" Darbook.apk -R "$GITHUB_REPOSITORY" --clobber
